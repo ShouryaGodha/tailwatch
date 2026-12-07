@@ -187,3 +187,6 @@ pytest -q && ruff check .        # offline: scripted models, recorded HTTP, in-m
 ## License
 
 MIT
+
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/shouryagodha/tailwatch)](https://m8ven.ai/mcp/shouryagodha/tailwatch?s=readme)
