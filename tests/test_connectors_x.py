@@ -123,10 +123,30 @@ def test_gone(answer: Any) -> None:
 
 
 @pytest.mark.parametrize(("status", "outage"), [(402, "out of credits"), (401, "key rejected"),
-                                                (403, "key rejected"), (429, "rate limited"), (503, "")])
+                                                (403, "key rejected"), (429, "rate limited"), (410, ""), (503, "")])
 def test_refusals_are_errors_with_outages(status: int, outage: str) -> None:
     read = XChecker().read(URL, None, Recorder(user=(status, {"msg": "nope"})).ctx())
     assert read.status == "error" and read.outage == outage and read.credits == 0
+
+
+def test_discontinued_service_stops_the_x_pass(store: Any, config: Any) -> None:
+    from tailwatch.pipeline import runner
+
+    for i in range(runner.OUTAGE_SAMPLE + 5):
+        url = f"https://x.com/person{i}"
+        person_id, _ = store.add_person(f"Person {i}", links={"x": url})
+        store.ensure_source(person_id, "x", url, cadence_hours=24)
+    rec = Recorder(user=(410, {"code": "service_discontinued"}))
+    result = runner.run_kind(store, config, ENV, "x", XChecker(), http=rec.ctx().http)
+    assert rec.calls == ["info"] * runner.OUTAGE_SAMPLE
+    assert result["errors"] == runner.OUTAGE_SAMPLE and result["gone"] == 0
+    assert "service discontinued" in result["outage"] and result["credits"] == 0
+
+
+def test_discontinued_posts_keep_the_profile_charge() -> None:
+    rec = Recorder(tweets=(410, {"code": "service_discontinued"}))
+    read = XChecker().read(URL, None, rec.ctx())
+    assert read.status == "error" and read.outage == "service discontinued" and read.credits == 18
 
 
 def test_a_refused_posts_call_keeps_the_profile_credits() -> None:

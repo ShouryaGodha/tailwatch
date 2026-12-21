@@ -12,9 +12,10 @@ when the profile's post count (``statusesCount``) moved since the last read, or 
 last fetched ``POSTS_REFRESH_DAYS`` or more ago (a post deleted and another published leave the
 count where it was). Otherwise the last read's posts stand, and the read costs 18 credits.
 
-Status mapping: 402 is the outage "out of credits", 401/403 "key rejected", 429 "rate limited";
-the provider saying the user does not exist (or is suspended) is ``gone``; anything else is an
-error. A protected account is read without posts. The guard rejects a read with no posts when
+Status mapping: 402 is the outage "out of credits", 401/403 "key rejected", 429 "rate limited".
+A 410 with ``service_discontinued`` is a provider outage. A user reported as missing or
+suspended is ``gone``. Anything else is an error. A protected account is read without posts.
+The guard rejects a read with no posts when
 the account had posts before: a failed read of the timeline, not a deleted one.
 
 Options: ``include_replies`` (default false): replies count as posts (more credits per read).
@@ -142,6 +143,8 @@ def _status_failure(status: int, body: Any, what: str, credits: float) -> Read |
         return fail(f"{what}: HTTP {status} {_message(body)}".strip(), "key rejected")
     if status == 429:
         return fail(f"{what}: HTTP 429", "rate limited")
+    if status == 410 and isinstance(body, dict) and body.get("code") == "service_discontinued":
+        return fail(f"{what}: HTTP 410 service discontinued", "service discontinued")
     if status != 200:
         return fail(f"{what}: HTTP {status} {_message(body)}".strip())
     if isinstance(body, dict) and body.get("status") == "error":
